@@ -923,6 +923,28 @@ def mainRoads(route, n=3):
             if ref: dist[ref] = dist.get(ref, 0) + st.get("distance", 0)
     return sorted(dist, key=dist.get, reverse=True)[:n]
 
+def motorwayRef(step):
+    """The Autobahn ref of an OSRM step ("A 1;E 37" -> "A 1"), "" off the Autobahn."""
+    return next((r.strip() for r in (step.get("ref") or "").split(";") if MWY.match(r.strip())), "")
+
+def motorwayStretches(route, thin=1):
+    """The Autobahn parts of a route for the map: [{ref, pts: [[lat, lon], ...]}], steps on the same
+    Autobahn joined into one stretch. `thin` keeps every n-th point (plus each stretch's last one)."""
+    out = []
+    for leg in route.get("legs", []):
+        prev = ""
+        for st in leg.get("steps", []):
+            ref = motorwayRef(st)
+            pts = [[c[1], c[0]] for c in (st.get("geometry") or {}).get("coordinates", [])]
+            if ref and ref == prev:
+                out[-1]["pts"] += pts[1:]
+            elif ref and pts:
+                out.append({"ref": ref, "pts": pts})
+            prev = ref
+    for s in out:
+        s["pts"] = s["pts"][:-1:thin] + s["pts"][-1:]
+    return out
+
 MAX_VIA = 25  # the share link refuses more as well; a Google route rarely has more than ~10
 RADIUS_RANGE = (500, 8000)  # m: the form offers 1000 - 8000
 AHEAD_RANGE = (1, 300)  # km: the form offers 50 - 300
@@ -1092,7 +1114,8 @@ def along():
         p.pop("_mway", None)
         p["eta"] = round(etaAt(tl, p["along"]))  # driving time from the start, by the speeds OSRM plans with
     pois.sort(key=lambda p: p["along"])
-    return jsonify(route=coords[::max(1, len(coords)//1500)], total=round(total),
+    thin = max(1, len(coords)//1500)
+    return jsonify(route=coords[::thin], total=round(total), mwy=motorwayStretches(route, thin),
                    duration=round(route["duration"]), pois=pois, partial=failed, pending=pending,
                    via_along=via_along, tl=[[round(m), round(s)] for m, s in tl])
 

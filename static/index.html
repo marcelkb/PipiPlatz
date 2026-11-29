@@ -118,6 +118,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
 #map{touch-action:manipulation;inset:calc(-1*var(--pady,0px)) calc(-1*var(--padx,0px));transform:rotate(var(--rot,0deg));transform-origin:50% 50%;will-change:transform} /* two-finger rotation, see setRot */
 #gm{display:none;border:0;width:100%;height:100%}
 @media (prefers-color-scheme:dark){.leaflet-tile-pane{filter:brightness(.72) contrast(1.1)}}
+.ashield{display:inline-block;transform:translate(-50%,-50%);padding:1px 6px;border-radius:5px;background:#005ca9;color:#fff;border:2px solid #fff;font:700 13px/1.2 system-ui,sans-serif;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .pin{width:36px;height:36px;border-radius:9px;background:var(--blue);color:#fff;border:2px solid #fff;display:grid;place-items:center;box-shadow:0 2px 5px rgba(0,0,0,.35)}
 .pin.sel{background:var(--yellow);color:var(--yellow-ink);border-color:var(--yellow-ink)}
 .leaflet-popup-content{font-family:var(--sans);font-size:16px;margin:12px 14px}
@@ -766,13 +767,21 @@ document.addEventListener('visibilitychange',()=>{
     $('list').scrollTop=0;
   },()=>{},{enableHighAccuracy:true,maximumAge:15000,timeout:20000}); // a 2-minute-old fix is 4 km on the Autobahn
 });
+const SHIELD_MIN_M=2000; // shorter Autobahn pieces (an interchange) get the blue but no label
+function motorwayLayers(stretches){ // Autobahn blue over the yellow line, an "A 57" shield halfway along
+  return (stretches||[]).flatMap(s=>{
+    const out=[L.polyline(s.pts,{color:'#2f86e0',weight:5,interactive:false})];
+    const legs=s.pts.slice(1).map((p,i)=>havM(s.pts[i],p)), len=legs.reduce((a,b)=>a+b,0);
+    if(len>=SHIELD_MIN_M){let m=0,i=0;while(i<legs.length-1&&m+legs[i]<len/2)m+=legs[i++];
+      out.push(L.marker(s.pts[i+1],{interactive:false,keyboard:false,zIndexOffset:1000,icon:L.divIcon({className:'',iconSize:null,html:`<span class="ashield">${esc(s.ref)}</span>`})}))}
+    return out})}
 async function alongSearch(body,seq,first){
   const r=await postJson('/api/along',body);if(r.error)throw r.error;
   if(seq!==alongSeq)return null; // a newer search has started
   pois=r.pois;routeInfo=r;r.searchedAt=me?me.slice():null;r.vias=via.map((v,i)=>({lat:v.lat,lon:v.lon,a:r.via_along[i]}));
   if(first){selId=null;routePanel(false)}
   if(routeLine)map.removeLayer(routeLine);
-  routeLine=L.featureGroup([L.polyline(r.route,{color:'#003b66',weight:10,opacity:.9}),L.polyline(r.route,{color:'#ffd500',weight:5})]).addTo(map);
+  routeLine=L.featureGroup([L.polyline(r.route,{color:'#003b66',weight:10,opacity:.9}),L.polyline(r.route,{color:'#ffd500',weight:5}),...motorwayLayers(r.mwy)]).addTo(map);
   if(first)map.fitBounds(routeLine.getBounds());
   const n=pois.length?`${pois.length} Stopps entlang der Strecke`:r.pending?'erste Stopps werden noch gesucht':'keine Stopps gefunden';
   setStatus(`Route ${fmt(r.total)}, ${dur(r.duration)} · ${n}${r.pending?' (Rest lädt)':''}`);
