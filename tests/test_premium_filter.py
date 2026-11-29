@@ -37,6 +37,11 @@ class PremiumChip(unittest.TestCase):
         self.assertTrue(shown(["raststaette"], SANIFAIR_RASTSTAETTE))
 
 class PremiumChipInPage(unittest.TestCase):
+    def test_raststaette_and_premium_wc_are_on_at_start(self):
+        on = re.search(r"const DEFAULT_ON=\[([^\]]*)\]", HTML)
+        self.assertIsNotNone(on, "DEFAULT_ON is no longer a list of chips")
+        self.assertEqual(re.findall(r"'(\w+)'", on.group(1)), ["raststaette", "premium"])
+
     def test_the_page_has_the_chip(self):
         self.assertIn("premium:['wc','Premium-WC']", HTML)
 
