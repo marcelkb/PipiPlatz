@@ -353,6 +353,8 @@ def classify(t):
         return "raststaette", "Raststätte", t.get("toilets") != "no"
     if t.get("highway") == "rest_area":
         return "rastplatz", "Rastplatz", t.get("toilets") != "no"
+    if t.get("amenity") == "toilets" and NAMED_SERVICES.match(t.get("name", "")):
+        return "raststaette", "Raststätte", True  # its name says so (Geismühle has no services area in OSM)
     if t.get("amenity") == "toilets":
         return "wc", t.get("name") or "Öffentliches WC", True
     if "McDonald" in brand or "Burger King" in brand:
@@ -489,6 +491,9 @@ def to_poi(e):
         return None  # OSM says explicitly: no WC
     own = t.get("name", "")  # a rest area is titled "Rastplatz"; its own name goes in small letters below
     extra = {}
+    if kind == "raststaette" and t.get("amenity") == "toilets":
+        own = NAMED_SERVICES.sub("", own)
+        extra = {"_toilet": True}  # dedupe() folds it into a mapped Raststätte of the same name
     if kind == "ladepark":  # chargers() merges a park's stations and writes operators + points into sub
         cap = t.get("capacity", "")
         extra = {"_ops": [t.get("brand") or t.get("operator") or name], "_cap": int(cap) if cap.isdigit() else 0}
@@ -509,7 +514,26 @@ def dedupe(pois):
         if p["kind"] not in TWIN_KEEP and any(hav((q["lat"], q["lon"]), (p["lat"], p["lon"])) <= TWIN_M for q in twins):
             continue
         seen.add(k); twins.append(p); out.append(p)
-    return out
+    areas = [p for p in out if p["kind"] == "raststaette" and not p.get("_toilet")]
+    return [p for p in out if not (p.pop("_toilet", False) and hasArea(p, areas))]
+
+NAMED_SERVICES = re.compile(r"^(Rastst[aä]tte|Rasthof)\s+", re.I)
+TOILET_AREA_M = 400  # m: a named toilet this close to a Raststätte of the same name is inside it
+AREA_WORDS = {"raststätte", "raststaette", "rasthof", "autohof", "serways", "tank", "rast"}
+
+def areaWords(p):
+    return set(re.findall(r"\w+", (p["sub"] or p["name"]).lower())) - AREA_WORDS
+
+def hasArea(toilet, areas):
+    """The toilet's Raststätte is mapped as well: same name words (one set within the other), nearby.
+    "Thüringer Wald Süd" is not "Thüringer Wald Nord": the mirrored area keeps its own row."""
+    own = areaWords(toilet)
+    for a in areas:
+        words = areaWords(a)
+        if own and words and (own <= words or words <= own) \
+                and hav((a["lat"], a["lon"]), (toilet["lat"], toilet["lon"])) <= TOILET_AREA_M:
+            return True
+    return False
 
 @app.errorhandler(HTTPException)
 def httpErr(e):
