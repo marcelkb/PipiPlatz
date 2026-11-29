@@ -393,7 +393,7 @@ function skeleton(){$('list').innerHTML='<div class="skel"><i></i><i></i><i></i>
 // Where the car is on the searched route: the list then counts from here, not from the start,
 // and drops the stops already passed (reopened at the first Raststätte, it showed the list of the start).
 // <route-progress>
-const ROUTE_ON_M=1500, PASSED_M=300;
+const ROUTE_ON_M=1500, PASSED_M=300, MOVED_M=500;
 function alongOf(route,pt,total){ // closest point of the polyline [[lat,lon]] to pt: {off, along}, along scaled to `total`
   const kx=111320*Math.cos(pt[0]*Math.PI/180),ky=111320,px=pt[1]*kx,py=pt[0]*ky;
   let cum=0,best={off:Infinity,a:0};
@@ -411,6 +411,8 @@ function etaAt(tl,m){ // seconds driven at m metres, from the server's [[m,s]] s
   const [m0,s0]=tl[i-1],[m1,s1]=tl[i];return m1>m0?s0+(s1-s0)*(m-m0)/(m1-m0):s1}
 function progressOf(info,pt){ // metres already driven along the route, or null (not on it, or still at the start)
   if(!info||!info.route||info.route.length<2||!pt)return null;
+  // a new search shows every stop: standing at the destination, nothing is "behind" until the car moves on
+  if(info.searchedAt&&havM(info.searchedAt,pt)<=MOVED_M)return null;
   const r=alongOf(info.route,pt,info.total);
   return r.off<=ROUTE_ON_M&&r.along>PASSED_M?r.along:null}
 const havM=(a,b)=>{const r=Math.PI/180,dp=(b[0]-a[0])*r,dl=(b[1]-a[1])*r,
@@ -739,7 +741,7 @@ document.addEventListener('visibilitychange',()=>{
 async function alongSearch(body,seq,first){
   const r=await postJson('/api/along',body);if(r.error)throw r.error;
   if(seq!==alongSeq)return null; // a newer search has started
-  pois=r.pois;routeInfo=r;r.vias=via.map((v,i)=>({lat:v.lat,lon:v.lon,a:r.via_along[i]}));
+  pois=r.pois;routeInfo=r;r.searchedAt=me?me.slice():null;r.vias=via.map((v,i)=>({lat:v.lat,lon:v.lon,a:r.via_along[i]}));
   if(first){selId=null;routePanel(false)}
   if(routeLine)map.removeLayer(routeLine);
   routeLine=L.featureGroup([L.polyline(r.route,{color:'#003b66',weight:10,opacity:.9}),L.polyline(r.route,{color:'#ffd500',weight:5})]).addTo(map);

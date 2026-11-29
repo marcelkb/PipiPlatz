@@ -29,6 +29,17 @@ class RouteProgress(unittest.TestCase):
         self.assertIsNone(run("progressOf(null,[50,8])"))
         self.assertAlmostEqual(run("progressOf(%s,[%f,8.0])" % (json.dumps(INFO), 50 + 3 * 0.008983)), 3060, delta=10)
 
+    def test_a_search_made_at_the_destination_shows_every_stop(self):
+        # searched standing at the end of the route: nothing is "behind" yet, the list shows it all
+        end = [50 + 10 * 0.008983, 8.0]
+        info = dict(INFO, searchedAt=end)
+        self.assertIsNone(run("progressOf(%s,%s)" % (json.dumps(info), json.dumps(end))))
+        self.assertIsNone(run("progressOf(%s,[%f,8.0])" % (json.dumps(info), end[0] - 0.003)))  # 330 m on
+
+    def test_after_moving_on_from_where_it_was_searched_the_list_follows_again(self):
+        info = dict(INFO, searchedAt=[50.0, 8.0])
+        self.assertAlmostEqual(run("progressOf(%s,[%f,8.0])" % (json.dumps(info), 50 + 3 * 0.008983)), 3060, delta=10)
+
     def test_eta_is_interpolated_on_the_timeline(self):
         tl = json.dumps(INFO["tl"])
         self.assertAlmostEqual(run("etaAt(%s,1000)" % tl), 120, places=6)
