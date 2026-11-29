@@ -796,20 +796,28 @@ def loadSides():
         return False
     return out
 
-def storedDetour(segs, starts, p):
-    """The accessDetour that build_sides.py measured for stop p, when this route drives the stretch it
-    was measured on (from A 1.5 km before the stop to B 1.5 km after it); None means ask OSRM."""
+def storedDirs(p):
+    """The directions build_sides.py measured for stop p: [[A lat, A lon, B lat, B lon, direct, detour]],
+    or None when it is not stored or the stop moved since the build."""
     global _sides
-    if os.environ.get("PIPI_NO_LOCAL") or not segs:
+    if os.environ.get("PIPI_NO_LOCAL"):
         return None
     if _sides is None:
         _sides = loadSides()
     hit = _sides and _sides.get(p["id"])
     if not hit or hit[0] != [round(p["lat"], 5), round(p["lon"], 5)]:
-        return None  # not stored, or the stop moved since the build
+        return None
+    return hit[1]
+
+def storedDetour(segs, starts, p):
+    """The accessDetour that build_sides.py measured for stop p, when this route drives the stretch it
+    was measured on (from A 1.5 km before the stop to B 1.5 km after it); None means ask OSRM."""
+    dirs = storedDirs(p)
+    if not dirs or not segs:
+        return None
     lo = bisect.bisect_left(starts, p["along"] - 4000)
     hi = bisect.bisect_right(starts, p["along"] + 4000)
-    for alat, alon, blat, blon, direct, detour in hit[1]:
+    for alat, alon, blat, blon, direct, detour in dirs:
         da, ma, _, _ = nearestSeg(segs, (alat, alon), lo, hi)
         db, mb, _, _ = nearestSeg(segs, (blat, blon), lo, hi)
         if (da <= SIDE_ON_ROUTE_M and db <= SIDE_ON_ROUTE_M and ma < p["along"] < mb
