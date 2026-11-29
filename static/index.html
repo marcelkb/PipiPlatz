@@ -464,12 +464,13 @@ function render(){
     if(p.hours)meta.push(esc(p.hours));
     if(p.fee)meta.push('Gebühr '+esc({yes:'Ja',no:'Nein'}[String(p.fee).toLowerCase()]||p.fee));
     if(p.hint)meta.push(esc(p.hint));
+    if(p.guests)meta.push('WC nur für Gäste');
     if(p.premium)meta.push(`Premium-WC (${esc(p.premium)})`); // SANIFAIR / Serways: paid, kept clean
     const wc=p.wc===true?`<span class="wc ok">${ico('check')}WC vorhanden</span>`:p.wc==='likely'?'<span class="wc maybe">WC wahrscheinlich</span>':'<span class="wc maybe">WC unklar</span>';
     return `<div class="poi${p.id===selId?' sel':''}" data-id="${esc(p.id)}" tabindex="0"><div class="d"><b>${v}</b><span>${u}${p.along!=null?' voraus':''}</span>${p.eta!=null?`<small>~${etaTxt(Math.max(0,p.eta-t0))}</small>`:''}</div><div class="sp"><i></i></div><div class="t"><div class="n">${esc(p.name)}</div>${p.sub?`<div class="sub">${esc(p.sub)}</div>`:''}<div class="m">${meta.join(' · ')}</div>${wc}</div><a class="go" target="_blank" rel="noopener" aria-label="Navigation zu ${esc(p.name)}" href="${gmNav(p)}">${ico('go')}Los</a></div>`}).join('')
     ||(base!=null&&pois.length?'<div class="empty"><b>Alle gefundenen Stopps liegen hinter dir</b>Bei „Entlang der Route“ neu suchen: mit leerem Start geht es ab hier weiter.</div>'
     :'<div class="empty"><b>Nichts gefunden</b>Filter oben lockern oder bei der Routensuche den seitlichen Abstand vergrößern.</div>');
-  rows.forEach(p=>{const m=L.marker([p.lat,p.lon],{icon:pinIcon(p,p.id===selId)}).bindPopup(`<b>${esc(p.name)}</b>${p.sub?`<br><small>${esc(p.sub)}</small>`:''}<br><a target="_blank" rel="noopener" href="${gmNav(p)}">In Google Maps navigieren</a>`).addTo(layer);
+  rows.forEach(p=>{const m=L.marker([p.lat,p.lon],{icon:pinIcon(p,p.id===selId)}).bindPopup(`<b>${esc(p.name)}</b>${p.sub?`<br><small>${esc(p.sub)}</small>`:''}${p.guests?'<br><small>WC nur für Gäste</small>':''}<br><a target="_blank" rel="noopener" href="${gmNav(p)}">In Google Maps navigieren</a>`).addTo(layer);
     m.on('click',()=>select(p.id,true));markers[p.id]=m;});
   updateGm();
 }

@@ -43,6 +43,16 @@ class IceCreamShops(unittest.TestCase):
                 p = poi(**tags)
                 self.assertEqual((p["kind"], p["wc"]), ("other", True))
 
+    def test_a_toilet_only_for_customers_is_marked_so(self):
+        # the list and the map popup say "WC nur für Gäste"
+        self.assertIs(poi(amenity="ice_cream", name="Eis Bella", toilets="customers")["guests"], True)
+        self.assertNotIn("guests", poi(amenity="ice_cream", name="Eis Bella", toilets="yes"))
+
+    def test_the_page_shows_the_customers_only_note(self):
+        with open(os.path.join(os.path.dirname(app.__file__), "static", "index.html"), encoding="utf-8") as f:
+            html = f.read()
+        self.assertGreaterEqual(html.count("WC nur für Gäste"), 2)  # list row and popup
+
     def test_an_ice_cream_shop_without_a_toilet_tag_is_not_fetched(self):
         self.assertFalse(selected(amenity="ice_cream", name="Eis Bella"))
         self.assertFalse(selected(amenity="ice_cream", name="Eis Bella", toilets="no"))

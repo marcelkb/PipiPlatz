@@ -548,6 +548,8 @@ def to_poi(e):
     if kind == "ladepark":  # chargers() merges a park's stations and writes operators + points into sub
         cap = t.get("capacity", "")
         extra = {"_ops": [t.get("brand") or t.get("operator") or name], "_cap": int(cap) if cap.isdigit() else 0}
+    if t.get("toilets") == "customers":
+        extra["guests"] = True  # the page says "WC nur für Gäste"
     return corrected({**extra, "id": f'{e["type"]}{e["id"]}', "lat": lat, "lon": lon, "kind": kind,
             "name": name, "sub": own if own and own != name else "", "wc": wc, "hours": t.get("opening_hours", ""),
             "fee": t.get("toilets:fee") or t.get("fee") or ""})
