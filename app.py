@@ -809,6 +809,13 @@ def storedDirs(p):
         return None
     return hit[1]
 
+def unreachableBothWays(p):
+    """OSRM found no way into this rest area from either direction. A mirrored one on the other
+    carriageway is on the way for the opposite direction, so this is a gap in the road data
+    (Geismühle West: open, but OSM tags its ramp as a construction site since May 2026)."""
+    dirs = [d for d in storedDirs(p) or [] if d]
+    return len(dirs) >= 2 and all(d[5] > OPPOSITE_DETOUR for d in dirs)
+
 def storedDetour(segs, starts, p):
     """The accessDetour that build_sides.py measured for stop p, when this route drives the stretch it
     was measured on (from A 1.5 km before the stop to B 1.5 km after it); None means ask OSRM."""
@@ -990,6 +997,10 @@ def along():
             p.pop("opp", None)  # on the way after all: a detour over the exit, not the wrong lane
     live = []
     for p in cand:  # build_sides.py asked OSRM already where the route drives the stretch it measured
+        if p["kind"] in TWIN_KEEP and unreachableBothWays(p):
+            p.pop("opp", None)  # the other carriageway is reachable from one side: this is OSM, not the road
+            p["hint"] = "Zufahrt unklar"
+            continue
         d = storedDetour(segs, starts, p)
         if d is None:
             live.append(p)

@@ -104,6 +104,22 @@ class AlongDetour(unittest.TestCase):
         self.assertEqual(set(re.findall(r"'(\w+)'", js)), app.MWY_FACILITY)
         self.assertIn("burger", app.MWY_FACILITY)
 
+    def test_a_rest_area_no_direction_reaches_is_shown_with_a_note(self):
+        # Geismühle West: open, but OSM marks its ramp as construction, so OSRM measured 6.5 km and
+        # 6.9 km from both directions. The other carriageway is reachable from one side; this is not.
+        far = [[50.51, 8.0, 50.49, 8.0, 3000, 6488], [50.49, 8.001, 50.51, 8.001, 3000, 6878]]
+        with mock.patch.object(app, "storedDirs", lambda p: far if p["id"] == "way1" else None):
+            got = along([poi(1, 50.5, 8.001, "Geismühle West")], detour=None)
+        self.assertFalse(got["way1"].get("opp"))
+        self.assertEqual(got["way1"]["hint"], "Zufahrt unklar")
+
+    def test_a_rest_area_reached_from_one_direction_stays_the_other_carriageway(self):
+        mirror = [[50.51, 8.0, 50.49, 8.0, 3000, 10736], [50.49, 8.001, 50.51, 8.001, 3000, 42]]
+        with mock.patch.object(app, "storedDirs", lambda p: mirror if p["id"] == "way1" else None):
+            got = along([poi(1, 50.5, 8.001, "Geismühle Ost")], detour=12000)
+        self.assertTrue(got["way1"]["opp"])
+        self.assertNotIn("hint", got["way1"])
+
     def test_short_detour_leaves_it_alone(self):
         got = along([poi(1, 50.504, 8.007, "Autohof")], detour=5200)  # ~2 km in and out
         self.assertFalse(got["way1"].get("opp"))
