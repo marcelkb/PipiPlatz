@@ -32,6 +32,11 @@ class PremiumChip(unittest.TestCase):
         self.assertTrue(shown(["wc"], SANIFAIR_WC))
         self.assertTrue(shown(["wc"], TOWN_WC))
 
+    def test_a_rastplatz_corrected_to_premium_shows_under_premium(self):
+        # Ruraue: no SANIFAIR, but a well-kept toilet (corrections.json); the Rastplatz chip is off at start
+        self.assertTrue(shown(["premium"], {"kind": "rastplatz", "premium": "gepflegt"}))
+        self.assertFalse(shown(["premium"], {"kind": "rastplatz"}))
+
     def test_a_sanifair_raststaette_stays_under_raststaette(self):
         self.assertFalse(shown(["premium"], SANIFAIR_RASTSTAETTE))
         self.assertTrue(shown(["raststaette"], SANIFAIR_RASTSTAETTE))

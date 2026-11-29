@@ -499,6 +499,15 @@ def hav(a, b):
     h = math.sin(dp/2)**2 + math.cos(p1)*math.cos(p2)*math.sin(dl/2)**2
     return 2*R*math.asin(math.sqrt(h))
 
+# Marcel's own corrections, keyed by OSM id ("way342686293"): the fields win over what OSM says.
+# "why" only explains the entry in the file.
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "corrections.json"), encoding="utf-8") as f:
+    CORRECTIONS = json.load(f)
+
+def corrected(p):
+    fix = {k: v for k, v in CORRECTIONS.get(p["id"], {}).items() if k != "why"}
+    return {**p, **fix}
+
 def to_poi(e):
     t = e.get("tags", {})
     lat = e.get("lat") or e.get("center", {}).get("lat")
@@ -524,9 +533,9 @@ def to_poi(e):
     if kind == "ladepark":  # chargers() merges a park's stations and writes operators + points into sub
         cap = t.get("capacity", "")
         extra = {"_ops": [t.get("brand") or t.get("operator") or name], "_cap": int(cap) if cap.isdigit() else 0}
-    return {**extra, "id": f'{e["type"]}{e["id"]}', "lat": lat, "lon": lon, "kind": kind,
+    return corrected({**extra, "id": f'{e["type"]}{e["id"]}', "lat": lat, "lon": lon, "kind": kind,
             "name": name, "sub": own if own and own != name else "", "wc": wc, "hours": t.get("opening_hours", ""),
-            "fee": t.get("toilets:fee") or t.get("fee") or ""}
+            "fee": t.get("toilets:fee") or t.get("fee") or ""})
 
 TWIN_M = 30  # m: the same kind and name this close is one place mapped twice (two "Raiffeisen" fuel nodes)
 TWIN_KEEP = ("raststaette", "rastplatz")  # never merged by name: the mirrored one is the other carriageway

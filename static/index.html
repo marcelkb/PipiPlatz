@@ -258,8 +258,9 @@ button{cursor:pointer;border:0;background:none;padding:0}
 const KINDS={raststaette:['raststaette','Raststätte'],burger:['burger','Burger'],wc:['wc','WC'],premium:['wc','Premium-WC'],rastplatz:['rastplatz','Rastplatz'],tank:['tank','Tankstelle'],ladepark:['lade','Ladepark'],super:['super','Supermarkt'],moebel:['moebel','Möbelhaus'],bau:['bau','Baumarkt'],mall:['mall','Einkaufszentrum'],bahnhof:['bahnhof','Bahnhof'],other:['other','Restaurant']};
 const DEFAULT_ON=['raststaette','premium']; // Marcel's pick; the other chips are one tap away
 // <kind-filter>
-// "premium" is a chip, not a kind: it picks the SANIFAIR/Serways WCs out of all WCs
-const shownBy=(filt,p)=>filt.has(p.kind)||(p.kind==='wc'&&!!p.premium&&filt.has('premium'));
+// "premium" is a chip, not a kind: the SANIFAIR/Serways WCs and the places marked well kept in
+// corrections.json; a Raststätte with SANIFAIR stays under Raststätte
+const shownBy=(filt,p)=>filt.has(p.kind)||(p.kind!=='raststaette'&&!!p.premium&&filt.has('premium'));
 // </kind-filter>
 const MWY_FACILITY=new Set(['raststaette','rastplatz','wc','burger','tank']); // only these are unusable from the other carriageway
 const $=id=>document.getElementById(id);
