@@ -34,7 +34,8 @@ SOURCES = {PBF: "https://download.geofabrik.de/europe/germany-latest.osm.pbf",
            POLY: "https://download.geofabrik.de/europe/germany.poly"}
 DROP_MAX = 0.10
 KEEP = ("highway", "amenity", "toilets", "brand", "name", "description", "note", "takeaway", "railway",
-        "shop", "opening_hours", "toilets:fee", "fee", "capacity", "operator", "indoor_seating")
+        "shop", "opening_hours", "toilets:fee", "fee", "capacity", "operator", "indoor_seating",
+        "brand:wikidata", "cuisine")
 EVID_SRC = ['nwr[shop=supermarket]["brand:wikidata"~"^(Q701755|Q16968817|Q685967|Q1541857)$"]{a};',
             "nwr[shop=furniture]{a};", "nwr[shop=doityourself]{a};",
             "nwr[amenity=charging_station][access!=private][access!=customers]{a};"]
@@ -60,7 +61,7 @@ def matches(conds, tags):
 # Filtering on those in C keeps the 30 million roads and untagged nodes out of Python.
 PREFILTER = [("highway", "rest_area"), ("highway", "services"), ("railway", "station"),
              ("highway", "motorway"), ("highway", "motorway_link")] + \
-    [("amenity", v) for v in ("toilets", "fuel", "parking", "restaurant", "fast_food", "cafe", "charging_station")] + \
+    [("amenity", v) for v in ("toilets", "fuel", "parking", "restaurant", "fast_food", "cafe", "charging_station", "ice_cream")] + \
     [("shop", v) for v in ("supermarket", "furniture", "doityourself", "mall", "bakery")]
 
 POI_SEL = [parseSel(x) for g in app.GROUPS for x in g]

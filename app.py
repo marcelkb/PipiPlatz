@@ -35,6 +35,13 @@ EU_BBOX = "5.86,45.8,24.15,55.1"
 
 LIKELY_SUPER = "Edeka|EDEKA|Rewe|REWE|Kaufland|Globus|Marktkauf|Famila|HIT|real|E center|E-Center"
 BURGER = "McDonald's|Burger King"
+# Sit-down chains, listed under Restaurants with a WC (brand:wikidata, counted in the Germany extract
+# 2026-11-29): L'Osteria, Cafe Extrablatt, Hans im Glück, Peter Pane, Block House, ALEX, Vapiano,
+# Schweinske, Cafe & Bar Celona, Cafe Del Sol, Enchilada. Coffee chains are left out: their station and
+# mall branches often have no toilet of their own.
+RESTAURANT_CHAINS = ("Q17323478|Q1025505|Q22569868|Q66084419|Q320430|Q18018122|Q506252|"
+                     "Q110482774|Q1025499|Q17310688|Q129741684")
+WC_PROVEN = "^(yes|customers)$"  # an Eisdiele is only listed with one of these toilets= values
 FURNITURE = ("Ostermann|IKEA|XXXL|Höffner|Segmüller|Porta|Möbel Kraft|Rieger|Mömax|Roller|"
              "Sconto|Hardeck|Biller|Zurbrüggen|Mahler")
 DIY = "^OBI( |$)|Bauhaus|Hornbach|^toom|hagebau|Hellweg|Globus Bau|Bauvit"
@@ -58,6 +65,10 @@ GROUPS = [
     # from a cafe / public toilet next door, see shopEvidence and chargers
     ['nwr[amenity=charging_station][access!=private][access!=customers]["capacity"~"^([89]|[1-9][0-9]+)$"]{a};',
      "nwr[amenity=charging_station][toilets=yes][access!=private][access!=customers]{a};"],
+    [f'nwr[amenity=restaurant]["brand:wikidata"~"^({RESTAURANT_CHAINS})$"]{{a}};',
+     f'nwr[amenity=cafe]["brand:wikidata"~"^({RESTAURANT_CHAINS})$"]{{a}};',
+     f'nwr[amenity=ice_cream][toilets~"{WC_PROVEN}"]{{a}};',
+     f'nwr[amenity=cafe][cuisine~"ice_cream"][toilets~"{WC_PROVEN}"]{{a}};'],
 ]
 
 # WC evidence: shops get a WC mostly when a cafe / bakery with seats is next to them.
@@ -400,6 +411,10 @@ def classify(t):
         return "rastplatz", t.get("name") or "Parkplatz mit WC", True
     if t.get("amenity") == "charging_station":
         return "ladepark", t.get("name") or t.get("brand") or t.get("operator") or "Ladepark", True if wc else None
+    if re.fullmatch(RESTAURANT_CHAINS, t.get("brand:wikidata", "")):
+        return "other", brand, True  # a sit-down chain restaurant has guest toilets
+    if t.get("amenity") == "ice_cream" or "ice_cream" in t.get("cuisine", ""):
+        return "other", t.get("name") or "Eisdiele", bool(re.match(WC_PROVEN, t.get("toilets", "")))
     return "other", brand or "Restaurant", wc
 
 DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cache.db")
@@ -516,7 +531,7 @@ def to_poi(e):
     kind, name, wc = classify(t)
     if kind in CHAIN and t.get("toilets") != "yes" and not CHAIN[kind].search(t.get("name", "")):
         return None  # only the big chains, or shops that say they have a WC
-    if t.get("toilets") == "no" and kind in ("burger", "super", "moebel", "bau", "mall", "bahnhof", "tank", "ladepark"):
+    if t.get("toilets") == "no" and kind in ("burger", "super", "moebel", "bau", "mall", "bahnhof", "tank", "ladepark", "other"):
         return None  # OSM says explicitly: no WC
     own = t.get("name", "")  # a rest area is titled "Rastplatz"; its own name goes in small letters below
     extra = {}

@@ -68,10 +68,12 @@ OSM rarely tags toilets on shops, so the state is inferred per place type
 | Möbelhaus, Baumarkt (big chains by name) | WC wahrscheinlich if a café or restaurant is within 150 m; a Möbelhaus without one is still "wahrscheinlich", a Baumarkt "unklar" |
 | Einkaufszentrum (`shop=mall`) | WC vorhanden |
 | Bahnhof | WC vorhanden with `toilets=yes`; big DB stations (category 1-3) are "wahrscheinlich"; other stations are not listed |
+| Restaurants: sit-down chains by `brand:wikidata` (L'Osteria, Cafe Extrablatt, Hans im Glück, Peter Pane, Block House, ALEX, Vapiano, Schweinske, Cafe & Bar Celona, Cafe Del Sol, Enchilada) | WC vorhanden unless `toilets=no` |
+| Restaurants: any restaurant with `toilets=yes`; an Eisdiele (`amenity=ice_cream`, or a café with `cuisine=ice_cream`) only with `toilets=yes` or `customers` | WC vorhanden |
 | Ladepark (public charging, 8+ points or `toilets=yes`) | WC vorhanden with `toilets=yes`, "wahrscheinlich" with a café, restaurant, seated bakery or public WC within 150 m; parks without either are not listed. Stations within 150 m are one park (operators and points merged) |
 
 An explicit `toilets=no` in OSM removes a Burger, Supermarkt, Möbelhaus, Baumarkt, Einkaufszentrum,
-Bahnhof, Tankstelle or Ladepark entry. The UI shows three states: "WC vorhanden", "WC wahrscheinlich", "WC unklar".
+Bahnhof, Tankstelle, Ladepark or Restaurant entry. The UI shows three states: "WC vorhanden", "WC wahrscheinlich", "WC unklar".
 
 ## Run
 
