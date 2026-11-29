@@ -176,6 +176,26 @@ def loadMotorways():
         return False
     return grid
 
+def crossesMotorway(a, b):
+    """Does the straight line a -> b ((lat, lon) each, a few hundred metres) cross an Autobahn or ramp
+    line? False without local data. A toilet and its Raststätte are on the same side of the road."""
+    global _mwy
+    if not localData():
+        return False
+    if _mwy is None:
+        _mwy = loadMotorways()
+    if not _mwy:
+        return False
+    side = lambda p, q, r: (r[0] - p[0]) * (q[1] - p[1]) - (q[0] - p[0]) * (r[1] - p[1])
+    for i in range(math.floor(min(a[0], b[0]) / LOCAL_CELL), math.floor(max(a[0], b[0]) / LOCAL_CELL) + 1):
+        for j in range(math.floor(min(a[1], b[1]) / LOCAL_CELL), math.floor(max(a[1], b[1]) / LOCAL_CELL) + 1):
+            seg = _mwy.get((i, j), ())
+            for k in range(0, len(seg), 4):
+                c, d = (seg[k], seg[k + 1]), (seg[k + 2], seg[k + 3])
+                if side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0:
+                    return True
+    return False
+
 def localOnMotorway(lat, lon, within):
     """Is a motorway or ramp within `within` m? None when the local data does not cover the place."""
     global _mwy
@@ -491,9 +511,16 @@ def to_poi(e):
         return None  # OSM says explicitly: no WC
     own = t.get("name", "")  # a rest area is titled "Rastplatz"; its own name goes in small letters below
     extra = {}
+    chain = restChain(t) if kind == "wc" or t.get("amenity") == "toilets" else None
+    if chain:
+        extra["premium"] = chain  # the list notes it: paid, but kept clean
+        if kind == "wc" and localOnMotorway(lat, lon, REST_CHAIN_M):
+            kind, name = "raststaette", "Raststätte"  # SANIFAIR / Serways at the Autobahn: the Raststätte's WC
+        elif kind == "wc":
+            name = f"{chain}-WC"  # station or city: apart from the plain public toilets
     if kind == "raststaette" and t.get("amenity") == "toilets":
-        own = NAMED_SERVICES.sub("", own)
-        extra = {"_toilet": True}  # dedupe() folds it into a mapped Raststätte of the same name
+        own = "" if REST_CHAIN.fullmatch(own.strip()) else NAMED_SERVICES.sub("", own)
+        extra["_toilet"] = True  # dedupe() folds it into the mapped Raststätte it belongs to
     if kind == "ladepark":  # chargers() merges a park's stations and writes operators + points into sub
         cap = t.get("capacity", "")
         extra = {"_ops": [t.get("brand") or t.get("operator") or name], "_cap": int(cap) if cap.isdigit() else 0}
@@ -518,20 +545,33 @@ def dedupe(pois):
     return [p for p in out if not (p.pop("_toilet", False) and hasArea(p, areas))]
 
 NAMED_SERVICES = re.compile(r"^(Rastst[aä]tte|Rasthof)\s+", re.I)
-TOILET_AREA_M = 400  # m: a named toilet this close to a Raststätte of the same name is inside it
+REST_CHAIN = re.compile(r"sanifair|serways", re.I)
+# m: 381 of the 446 SANIFAIR / Serways toilets lie this close to a motorway, the rest more than 1 km away
+REST_CHAIN_M = 400
+TOILET_AREA_M = 400  # m: a toilet this close to its Raststätte (same name, or same side of the road) is inside it
+
+def restChain(t):
+    """"SANIFAIR" or "Serways" when the toilet is theirs (brand, operator or name), else None."""
+    m = REST_CHAIN.search(" ".join(t.get(k, "") for k in ("brand", "operator", "name")))
+    return None if not m else "SANIFAIR" if m.group(0).lower() == "sanifair" else "Serways"
 AREA_WORDS = {"raststätte", "raststaette", "rasthof", "autohof", "serways", "tank", "rast"}
 
 def areaWords(p):
     return set(re.findall(r"\w+", (p["sub"] or p["name"]).lower())) - AREA_WORDS
 
 def hasArea(toilet, areas):
-    """The toilet's Raststätte is mapped as well: same name words (one set within the other), nearby.
-    "Thüringer Wald Süd" is not "Thüringer Wald Nord": the mirrored area keeps its own row."""
+    """The toilet's Raststätte is mapped as well, nearby: by name words (one set within the other) when
+    the toilet has a name, else the area on the same side of the motorway. "Thüringer Wald Süd" is not
+    "Thüringer Wald Nord", and an area only across the road is the mirror: both keep their own row."""
     own = areaWords(toilet)
+    at = (toilet["lat"], toilet["lon"])
     for a in areas:
+        if hav((a["lat"], a["lon"]), at) > TOILET_AREA_M:
+            continue
         words = areaWords(a)
-        if own and words and (own <= words or words <= own) \
-                and hav((a["lat"], a["lon"]), (toilet["lat"], toilet["lon"])) <= TOILET_AREA_M:
+        if own and words and (own <= words or words <= own):
+            return True
+        if not own and not crossesMotorway(at, (a["lat"], a["lon"])):
             return True
     return False
 
