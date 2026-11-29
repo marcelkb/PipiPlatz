@@ -21,6 +21,21 @@ class FormMemory(unittest.TestCase):
     def read(self, raw):
         return run("readForm(%s)" % json.dumps(raw))
 
+    def test_swapping_gives_the_way_back_with_the_stops_reversed(self):
+        a, b = {"lat": 51.61, "lon": 7.2, "name": "Recklinghausen"}, {"lat": 51.26, "lon": 6.55, "name": "Willich"}
+        v1, v2 = {"lat": 51.5, "lon": 7.0, "name": "X"}, {"lat": 51.4, "lon": 6.8, "name": "Y"}
+        r = run("swapEnds(%s,null)" % json.dumps({"start": a, "dest": b, "via": [v1, v2]}))
+        self.assertEqual(r, {"start": b, "dest": a, "via": [v2, v1]})
+
+    def test_an_empty_start_swaps_to_where_the_last_search_set_off(self):
+        home = {"lat": 51.61, "lon": 7.2, "name": "Startpunkt der letzten Suche"}
+        r = run("swapEnds(%s,%s)" % (json.dumps(FORM), json.dumps(home)))
+        self.assertEqual((r["start"], r["dest"]), (FORM["dest"], home))
+
+    def test_nothing_to_swap_without_both_ends(self):
+        self.assertIsNone(run("swapEnds(%s,null)" % json.dumps(FORM)))  # empty Start, no search yet
+        self.assertIsNone(run("swapEnds(%s,null)" % json.dumps(dict(FORM, start=FORM["dest"], dest=None))))
+
     def test_a_saved_form_comes_back(self):
         self.assertEqual(self.read(json.dumps(FORM)), FORM)
 
