@@ -23,25 +23,35 @@ class ChainRestaurants(unittest.TestCase):
         self.assertTrue(selected(**EXTRABLATT))
 
     def test_a_chain_restaurant_is_a_restaurant_with_a_wc(self):
-        for tags in (L_OSTERIA, EXTRABLATT):
-            with self.subTest(name=tags["name"]):
-                p = poi(**tags)
-                self.assertEqual((p["kind"], p["wc"]), ("other", True))
+        p = poi(**L_OSTERIA)
+        self.assertEqual((p["kind"], p["wc"]), ("other", True))
 
-    def test_a_chain_restaurant_tagged_without_toilets_is_dropped(self):
+    def test_a_chain_cafe_is_a_cafe_with_a_wc(self):
+        # Marcel: cafes get their own chip, apart from the restaurants
+        p = poi(**EXTRABLATT)
+        self.assertEqual((p["kind"], p["wc"]), ("cafe", True))
+
+    def test_a_chain_tagged_without_toilets_is_dropped(self):
         self.assertIsNone(poi(toilets="no", **L_OSTERIA))
+        self.assertIsNone(poi(toilets="no", **EXTRABLATT))
+
+    def test_the_page_has_a_cafe_chip(self):
+        with open(os.path.join(os.path.dirname(app.__file__), "static", "index.html"), encoding="utf-8") as f:
+            html = f.read()
+        self.assertIn("cafe:['cafe','Café']", html)
+        self.assertIn('<symbol id="i-cafe"', html)
 
 class IceCreamShops(unittest.TestCase):
-    """An Eisdiele is listed only when OSM says it has a toilet."""
+    """An Eisdiele is listed, under Café, only when OSM says it has a toilet."""
 
-    def test_an_ice_cream_shop_with_a_toilet_is_fetched_and_has_a_wc(self):
+    def test_an_ice_cream_shop_with_a_toilet_is_a_cafe_with_a_wc(self):
         for tags in ({"amenity": "ice_cream", "name": "Eiscafé Venezia", "toilets": "yes"},
                      {"amenity": "cafe", "cuisine": "ice_cream", "name": "Eiscafé Dolomiti", "toilets": "yes"},
                      {"amenity": "ice_cream", "name": "Eis Bella", "toilets": "customers"}):
             with self.subTest(tags=tags):
                 self.assertTrue(selected(**tags))
                 p = poi(**tags)
-                self.assertEqual((p["kind"], p["wc"]), ("other", True))
+                self.assertEqual((p["kind"], p["wc"]), ("cafe", True))
 
     def test_a_toilet_only_for_customers_is_marked_so(self):
         # the list and the map popup say "WC nur für Gäste"

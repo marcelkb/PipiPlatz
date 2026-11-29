@@ -412,9 +412,10 @@ def classify(t):
     if t.get("amenity") == "charging_station":
         return "ladepark", t.get("name") or t.get("brand") or t.get("operator") or "Ladepark", True if wc else None
     if re.fullmatch(RESTAURANT_CHAINS, t.get("brand:wikidata", "")):
-        return "other", brand, True  # a sit-down chain restaurant has guest toilets
+        # a sit-down chain has guest toilets; Extrablatt is a cafe in OSM and goes under Café
+        return "cafe" if t.get("amenity") == "cafe" else "other", brand, True
     if t.get("amenity") == "ice_cream" or "ice_cream" in t.get("cuisine", ""):
-        return "other", t.get("name") or "Eisdiele", bool(re.match(WC_PROVEN, t.get("toilets", "")))
+        return "cafe", t.get("name") or "Eisdiele", bool(re.match(WC_PROVEN, t.get("toilets", "")))
     return "other", brand or "Restaurant", wc
 
 DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cache.db")
@@ -531,7 +532,7 @@ def to_poi(e):
     kind, name, wc = classify(t)
     if kind in CHAIN and t.get("toilets") != "yes" and not CHAIN[kind].search(t.get("name", "")):
         return None  # only the big chains, or shops that say they have a WC
-    if t.get("toilets") == "no" and kind in ("burger", "super", "moebel", "bau", "mall", "bahnhof", "tank", "ladepark", "other"):
+    if t.get("toilets") == "no" and kind in ("burger", "super", "moebel", "bau", "mall", "bahnhof", "tank", "ladepark", "other", "cafe"):
         return None  # OSM says explicitly: no WC
     own = t.get("name", "")  # a rest area is titled "Rastplatz"; its own name goes in small letters below
     extra = {}
